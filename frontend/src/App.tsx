@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   BrowserRouter,
   Routes,
@@ -8,13 +8,14 @@ import {
   useLocation
 } from 'react-router-dom'
 
-import Departments from './pages/Departments'
-import Counters from './pages/Counters'
-import Tokens from './pages/Tokens'
-import QueueManagement from './pages/QueueManagement'
-import Reports from './pages/Reports'
-
 import './App.css'
+
+// Load pages only when the user visits them
+const Departments = lazy(() => import('./pages/Departments'))
+const Counters = lazy(() => import('./pages/Counters'))
+const Tokens = lazy(() => import('./pages/Tokens'))
+const QueueManagement = lazy(() => import('./pages/QueueManagement'))
+const Reports = lazy(() => import('./pages/Reports'))
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -161,57 +162,43 @@ function AppLayout() {
         <h2>SmartQueue</h2>
 
         <nav>
-          <Link
-            className={location.pathname === '/' ? 'active' : ''}
-            to="/"
-          >
+          <Link className={location.pathname === '/' ? 'active' : ''} to="/">
             Dashboard
           </Link>
 
-          <Link
-            className={location.pathname === '/departments' ? 'active' : ''}
-            to="/departments"
-          >
+          <Link className={location.pathname === '/departments' ? 'active' : ''} to="/departments">
             Departments
           </Link>
 
-          <Link
-  className={location.pathname === '/counters' ? 'active' : ''}
-  to="/counters"
->
-  Counters
-</Link>
-          <Link
-  className={location.pathname === '/tokens' ? 'active' : ''}
-  to="/tokens"
->
-  Tokens
-</Link>
-          <Link
-  className={location.pathname === '/queue' ? 'active' : ''}
-  to="/queue"
->
-  Queue Management
-</Link>
-          <Link
-  className={location.pathname === '/reports' ? 'active' : ''}
-  to="/reports"
->
-  Reports
-</Link>
+          <Link className={location.pathname === '/counters' ? 'active' : ''} to="/counters">
+            Counters
+          </Link>
+
+          <Link className={location.pathname === '/tokens' ? 'active' : ''} to="/tokens">
+            Tokens
+          </Link>
+
+          <Link className={location.pathname === '/queue' ? 'active' : ''} to="/queue">
+            Queue Management
+          </Link>
+
+          <Link className={location.pathname === '/reports' ? 'active' : ''} to="/reports">
+            Reports
+          </Link>
         </nav>
       </aside>
 
       <main className="main-content">
-        <Routes>
-  <Route path="/" element={<Dashboard />} />
-  <Route path="/departments" element={<Departments />} />
-  <Route path="/counters" element={<Counters />} />
-  <Route path="/tokens" element={<Tokens />} />
-  <Route path="/queue" element={<QueueManagement />} />
-  <Route path="/reports" element={<Reports />} />
-
-</Routes>
+        <Suspense fallback={<p>Loading page...</p>}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/departments" element={<Departments />} />
+            <Route path="/counters" element={<Counters />} />
+            <Route path="/tokens" element={<Tokens />} />
+            <Route path="/queue" element={<QueueManagement />} />
+            <Route path="/reports" element={<Reports />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   )

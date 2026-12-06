@@ -90,8 +90,45 @@ function Counters() {
     }
   }
 
-  useEffect(() => {
-    loadData()
+    useEffect(() => {
+    let cancelled = false
+
+    async function fetchInitialData() {
+      try {
+        const [counterResponse, departmentResponse] = await Promise.all([
+          fetch(`${API_URL}/api/counters/`),
+          fetch(`${API_URL}/api/departments/`)
+        ])
+
+        if (!counterResponse.ok || !departmentResponse.ok) {
+          throw new Error('Unable to load data')
+        }
+
+        const counterData = await counterResponse.json()
+        const departmentData = await departmentResponse.json()
+
+        if (!cancelled) {
+          setCounters(counterData)
+          setDepartments(departmentData)
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(
+            error instanceof Error ? error.message : 'Something went wrong'
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void fetchInitialData()
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   function getDepartmentName(id: number) {

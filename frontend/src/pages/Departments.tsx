@@ -69,8 +69,40 @@ function Departments() {
   }
 
   useEffect(() => {
-    loadDepartments()
-  }, [])
+  let cancelled = false
+
+  async function fetchInitialDepartments() {
+    try {
+      const response = await fetch(`${API_URL}/api/departments/`)
+
+      if (!response.ok) {
+        throw new Error('Unable to load departments')
+      }
+
+      const data = await response.json()
+
+      if (!cancelled) {
+        setDepartments(data)
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setMessage(
+          error instanceof Error ? error.message : 'Something went wrong'
+        )
+      }
+    } finally {
+      if (!cancelled) {
+        setLoading(false)
+      }
+    }
+  }
+
+  void fetchInitialDepartments()
+
+  return () => {
+    cancelled = true
+  }
+}, [])
 
   return (
     <div className="department-page">

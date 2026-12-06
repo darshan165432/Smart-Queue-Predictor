@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -49,7 +49,8 @@ function QueueManagement() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  const loadData = async () => {
+  // Refresh queue data after an action or WebSocket update
+  const loadData = useCallback(async () => {
     try {
       const [departmentResponse, counterResponse, tokenResponse] =
         await Promise.all([
@@ -71,7 +72,9 @@ function QueueManagement() {
       setTokens(tokenData)
 
       if (departmentData.length > 0) {
-        const selectedDepartment = departmentId || String(departmentData[0].id)
+        const selectedDepartment =
+          departmentId || String(departmentData[0].id)
+
         setDepartmentId(selectedDepartment)
 
         const summaryResponse = await fetch(
@@ -86,47 +89,101 @@ function QueueManagement() {
     } catch {
       setError('Could not load queue data. Check the backend.')
     }
-  }
+  }, [departmentId])
 
+  // Load initial data
   useEffect(() => {
-    loadData()
-  }, [])
-  // Connect to backend WebSocket for live queue updates
-useEffect(() => {
-  const websocket = new WebSocket(
-    'ws://127.0.0.1:8000/api/ws/queue'
-  )
+    let cancelled = false
 
-  websocket.onopen = () => {
-    console.log('WebSocket connected successfully!')
-  }
+    async function fetchInitialData() {
+      try {
+        const [departmentResponse, counterResponse, tokenResponse] =
+          await Promise.all([
+            fetch(`${API_URL}/api/departments/`),
+            fetch(`${API_URL}/api/counters/`),
+            fetch(`${API_URL}/api/tokens/`)
+          ])
 
-  websocket.onmessage = (event) => {
-    const data = JSON.parse(event.data)
+        if (!departmentResponse.ok || !counterResponse.ok || !tokenResponse.ok) {
+          throw new Error('Unable to load queue data')
+        }
 
-    console.log('Live queue update:', data)
+        const departmentData = await departmentResponse.json()
+        const counterData = await counterResponse.json()
+        const tokenData = await tokenResponse.json()
 
-    // Refresh queue data when a token changes
-    if (
-      data.event === 'token_called' ||
-      data.event === 'token_completed'
-    ) {
-      loadData()
+        if (cancelled) return
+
+        setDepartments(departmentData)
+        setCounters(counterData)
+        setTokens(tokenData)
+
+        if (departmentData.length > 0) {
+          const selectedDepartment = String(departmentData[0].id)
+
+          setDepartmentId(selectedDepartment)
+
+          const summaryResponse = await fetch(
+            `${API_URL}/api/queue/summary/${selectedDepartment}`
+          )
+
+          if (summaryResponse.ok) {
+            const summaryData = await summaryResponse.json()
+
+            if (!cancelled) {
+              setSummary(summaryData)
+            }
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setError('Could not load queue data. Check the backend.')
+        }
+      }
     }
-  }
 
-  websocket.onerror = () => {
-    console.error('WebSocket connection error')
-  }
+    void fetchInitialData()
 
-  websocket.onclose = () => {
-    console.log('WebSocket disconnected')
-  }
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
-  return () => {
-    websocket.close()
-  }
-}, [])
+  // Connect to backend WebSocket for live queue updates
+  useEffect(() => {
+    const websocket = new WebSocket(
+      'ws://127.0.0.1:8000/api/ws/queue'
+    )
+
+    websocket.onopen = () => {
+      console.log('WebSocket connected successfully!')
+    }
+
+    websocket.onmessage = (event) => {
+      const data = JSON.parse(event.data)
+
+      console.log('Live queue update:', data)
+
+      if (
+        data.event === 'token_called' ||
+        data.event === 'token_completed'
+      ) {
+        void loadData()
+      }
+    }
+
+    websocket.onerror = () => {
+      console.error('WebSocket connection error')
+    }
+
+    websocket.onclose = () => {
+      console.log('WebSocket disconnected')
+    }
+
+    return () => {
+      websocket.close()
+    }
+  }, [loadData])
 
   const filteredCounters = counters.filter(
     counter =>
@@ -138,6 +195,7 @@ useEffect(() => {
     token => token.department_id === Number(departmentId)
   )
 
+  // Call the next waiting customer
   const callNextCustomer = async () => {
     if (!counterId) {
       setError('Please select a counter first.')
@@ -162,10 +220,13 @@ useEffect(() => {
       setMessage(`Token #${data.token_number} called successfully!`)
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(
+        err instanceof Error ? err.message : 'Something went wrong'
+      )
     }
   }
 
+  // Complete customer service
   const completeCustomer = async (tokenId: number) => {
     setMessage('')
     setError('')
@@ -185,14 +246,25 @@ useEffect(() => {
       setMessage(`Token #${data.token_number} completed successfully!`)
       await loadData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(
+        err instanceof Error ? err.message : 'Something went wrong'
+      )
     }
   }
 
+  // Change selected department
   const changeDepartment = async (value: string) => {
     setDepartmentId(value)
     setCounterId('')
-    setSummary({ waiting: 0, serving: 0, completed: 0, total: 0 })
+
+    setSummary({
+      waiting: 0,
+      serving: 0,
+      completed: 0,
+      total: 0
+    })
+
+    setError('')
 
     try {
       const response = await fetch(
@@ -214,6 +286,7 @@ useEffect(() => {
 
       <div className="queue-controls">
         <label>Select Department</label>
+
         <select
           value={departmentId}
           onChange={event => changeDepartment(event.target.value)}
@@ -226,11 +299,13 @@ useEffect(() => {
         </select>
 
         <label>Select Counter</label>
+
         <select
           value={counterId}
           onChange={event => setCounterId(event.target.value)}
         >
           <option value="">Select Counter</option>
+
           {filteredCounters.map(counter => (
             <option key={counter.id} value={counter.id}>
               {counter.name}
@@ -273,7 +348,11 @@ useEffect(() => {
             <div className="queue-card" key={token.id}>
               <div>
                 <h3>Token #{token.token_number}</h3>
-                <p>Customer: {token.customer_name || 'Walk-in'}</p>
+
+                <p>
+                  Customer: {token.customer_name || 'Walk-in'}
+                </p>
+
                 <p>Status: {token.status}</p>
               </div>
 

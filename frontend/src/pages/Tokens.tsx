@@ -51,8 +51,39 @@ function Tokens() {
   }
 
   useEffect(() => {
-    loadData()
-  }, [])
+  let cancelled = false
+
+  async function fetchInitialData() {
+    try {
+      const [departmentResponse, tokenResponse] = await Promise.all([
+        fetch(`${API_URL}/api/departments/`),
+        fetch(`${API_URL}/api/tokens/`)
+      ])
+
+      if (!departmentResponse.ok || !tokenResponse.ok) {
+        throw new Error('Unable to load data')
+      }
+
+      const departmentData = await departmentResponse.json()
+      const tokenData = await tokenResponse.json()
+
+      if (!cancelled) {
+        setDepartments(departmentData)
+        setTokens(tokenData)
+      }
+    } catch {
+      if (!cancelled) {
+        setError('Could not load data. Check that the backend is running.')
+      }
+    }
+  }
+
+  void fetchInitialData()
+
+  return () => {
+    cancelled = true
+  }
+}, [])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
