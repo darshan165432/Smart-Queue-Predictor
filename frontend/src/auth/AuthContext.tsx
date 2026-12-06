@@ -25,7 +25,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function verifySession() {
       if (!getToken()) {
-        setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
         return
       }
 
@@ -46,7 +48,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const currentUser: User = await response.json()
 
-        setUser(currentUser)
+        if (!cancelled) {
+          setUser(currentUser)
+        }
       } catch {
         if (!cancelled) {
           setUser(null)
