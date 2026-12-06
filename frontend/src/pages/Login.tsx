@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { saveAuth, type LoginResponse } from '../auth/auth'
 import { useAuth } from '../auth/useAuth'
 
-const API_URL = 'http://127.0.0.1:8000'
+const API_URL = 'https://smart-queue-predictor.onrender.com'
 
 function Login() {
   const navigate = useNavigate()

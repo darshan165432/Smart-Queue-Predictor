@@ -30,8 +30,8 @@ const Tokens = lazy(() => import('./pages/Tokens'))
 const QueueManagement = lazy(() => import('./pages/QueueManagement'))
 const Reports = lazy(() => import('./pages/Reports'))
 
-const API_URL = 'http://127.0.0.1:8000'
-const WS_URL = 'ws://127.0.0.1:8000/api/ws/queue'
+const API_URL = 'https://smart-queue-predictor.onrender.com'
+const WS_URL = 'wss://smart-queue-predictor.onrender.com/api/ws/queue'
 
 interface Department {
   id: number

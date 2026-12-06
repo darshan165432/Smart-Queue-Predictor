@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { authHeaders } from '../auth/auth'
 
-const API_URL = 'http://127.0.0.1:8000'
+const API_URL = 'https://smart-queue-predictor.onrender.com'
 
 interface Department {
   id: number
@@ -157,7 +157,7 @@ function QueueManagement() {
   // Connect to backend WebSocket for live queue updates
   useEffect(() => {
     const websocket = new WebSocket(
-      'ws://127.0.0.1:8000/api/ws/queue'
+      'wss://smart-queue-predictor.onrender.com/api/ws/queue'
     )
 
     websocket.onopen = () => {

@@ -14,7 +14,7 @@ import {
   CartesianGrid
 } from 'recharts'
 
-const API_URL = 'http://127.0.0.1:8000'
+const API_URL = 'https://smart-queue-predictor.onrender.com'
 
 const COLORS = ['#f59e0b', '#3b82f6', '#16a34a']
 
