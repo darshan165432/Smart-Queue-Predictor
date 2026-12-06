@@ -56,6 +56,10 @@ def test_customer_can_generate_token():
     assert data["department_id"] == 1
     assert data["status"] == "waiting"
     assert data["token_number"] > 0
+    assert data["estimated_wait_minutes"] is not None
+    assert data["estimated_wait_minutes"] >= 0
+    assert data["estimated_wait_minutes"] is not None
+    assert data["estimated_wait_minutes"] >= 0
 
 
 def test_customer_can_view_own_tokens():

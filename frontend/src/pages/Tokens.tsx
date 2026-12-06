@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { authHeaders } from '../auth/auth'
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -21,23 +22,22 @@ interface Token {
 function Tokens() {
   const [departments, setDepartments] = useState<Department[]>([])
   const [tokens, setTokens] = useState<Token[]>([])
-
-  const [customerName, setCustomerName] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
-  const [departmentId, setDepartmentId] = useState('')
-
-  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const loadData = async () => {
+  async function loadData() {
     try {
+      setError('')
+
       const [departmentResponse, tokenResponse] = await Promise.all([
         fetch(`${API_URL}/api/departments/`),
-        fetch(`${API_URL}/api/tokens/`)
+        fetch(`${API_URL}/api/tokens/`, {
+          headers: authHeaders()
+        })
       ])
 
       if (!departmentResponse.ok || !tokenResponse.ok) {
-        throw new Error('Unable to load data')
+        throw new Error('Unable to load token data')
       }
 
       const departmentData = await departmentResponse.json()
@@ -45,133 +45,85 @@ function Tokens() {
 
       setDepartments(departmentData)
       setTokens(tokenData)
-    } catch {
-      setError('Could not load data. Check that the backend is running.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not load data. Check that the backend is running.'
+      )
+    } finally {
+      setLoading(false)
     }
   }
 
   useEffect(() => {
-  let cancelled = false
+    let cancelled = false
 
-  async function fetchInitialData() {
-    try {
-      const [departmentResponse, tokenResponse] = await Promise.all([
-        fetch(`${API_URL}/api/departments/`),
-        fetch(`${API_URL}/api/tokens/`)
-      ])
+    async function fetchInitialData() {
+      try {
+        const [departmentResponse, tokenResponse] = await Promise.all([
+          fetch(`${API_URL}/api/departments/`),
+          fetch(`${API_URL}/api/tokens/`, {
+            headers: authHeaders()
+          })
+        ])
 
-      if (!departmentResponse.ok || !tokenResponse.ok) {
-        throw new Error('Unable to load data')
-      }
+        if (!departmentResponse.ok || !tokenResponse.ok) {
+          throw new Error('Unable to load token data')
+        }
 
-      const departmentData = await departmentResponse.json()
-      const tokenData = await tokenResponse.json()
+        const departmentData = await departmentResponse.json()
+        const tokenData = await tokenResponse.json()
 
-      if (!cancelled) {
-        setDepartments(departmentData)
-        setTokens(tokenData)
-      }
-    } catch {
-      if (!cancelled) {
-        setError('Could not load data. Check that the backend is running.')
+        if (!cancelled) {
+          setDepartments(departmentData)
+          setTokens(tokenData)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Could not load token data.'
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
-  }
 
-  void fetchInitialData()
+    void fetchInitialData()
 
-  return () => {
-    cancelled = true
-  }
-}, [])
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setMessage('')
-    setError('')
-
-    try {
-      const response = await fetch(`${API_URL}/api/tokens/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          customer_name: customerName,
-          customer_phone: customerPhone,
-          department_id: Number(departmentId)
-        })
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.detail || 'Failed to generate token')
-      }
-
-      setMessage(`Token generated successfully! Token number: ${data.token_number}`)
-
-      setCustomerName('')
-      setCustomerPhone('')
-      setDepartmentId('')
-
-      await loadData()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+    return () => {
+      cancelled = true
     }
-  }
+  }, [])
 
-  const getDepartmentName = (id: number) => {
-    return departments.find(department => department.id === id)?.name || 'Unknown'
+  function getDepartmentName(id: number) {
+    return departments.find(department => department.id === id)?.name
+      || 'Unknown Department'
   }
 
   return (
     <div className="token-page">
       <h1>Token Management</h1>
-      <p>Generate and manage customer queue tokens.</p>
+      <p>View and manage customer queue tokens.</p>
 
-      <div className="token-form">
-        <h2>Generate New Token</h2>
-
-        <form onSubmit={handleSubmit}>
-          <input
-            type="text"
-            placeholder="Customer Name"
-            value={customerName}
-            onChange={event => setCustomerName(event.target.value)}
-          />
-
-          <input
-            type="tel"
-            placeholder="Phone Number"
-            value={customerPhone}
-            onChange={event => setCustomerPhone(event.target.value)}
-          />
-
-          <select
-            value={departmentId}
-            onChange={event => setDepartmentId(event.target.value)}
-            required
-          >
-            <option value="">Select Department</option>
-            {departments.map(department => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-
-          <button type="submit">Generate Token</button>
-        </form>
-      </div>
-
-      {message && <p className="token-success">{message}</p>}
       {error && <p className="token-error">{error}</p>}
 
       <div className="token-list">
-        <h2>All Generated Tokens</h2>
+        <div className="token-list-header">
+          <h2>All Generated Tokens</h2>
+          <button type="button" onClick={loadData}>
+            Refresh Tokens
+          </button>
+        </div>
 
-        {tokens.length === 0 ? (
+        {loading ? (
+          <p>Loading tokens...</p>
+        ) : tokens.length === 0 ? (
           <p>No tokens generated yet.</p>
         ) : (
           tokens.map(token => (

@@ -1,21 +1,59 @@
 
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
-from app.models import Token, Department, QueueEvent
+from app.models import Token, Department, QueueEvent, Counter
 from app.schemas.token import TokenCreate, TokenResponse
 from app.core.dependencies import (
     get_current_user,
     require_staff_or_admin
 )
+from app.services.wait_time import calculate_average_service_time
+from app.services.ml_prediction import predict_queue_wait
 
 router = APIRouter(
     prefix="/api/tokens",
     tags=["Tokens"]
 )
+
+
+# Calculate the estimated waiting time using the ML model
+def calculate_token_wait_time(
+    department_id: int,
+    db: Session
+) -> int:
+    today = date.today()
+    now = datetime.now()
+
+    waiting_customers = db.query(Token).filter(
+        Token.department_id == department_id,
+        Token.status == "waiting",
+        Token.service_date == today
+    ).count()
+
+    active_counters = db.query(Counter).filter(
+        Counter.department_id == department_id,
+        Counter.is_active == True
+    ).count()
+
+    average_service_time = calculate_average_service_time(
+        department_id,
+        db
+    )
+
+    peak_hour = 1 if now.hour in [10, 11, 12, 17, 18, 19] else 0
+    day_of_week = now.isoweekday()
+
+    return predict_queue_wait(
+        waiting_customers,
+        max(active_counters, 1),
+        average_service_time,
+        peak_hour,
+        day_of_week
+    )
 
 
 # 1. Create a new customer token - Customer only
@@ -65,6 +103,12 @@ def create_token(
 
     db.add(new_token)
     db.flush()
+
+    # Calculate and save the ML waiting-time prediction
+    new_token.estimated_wait_minutes = calculate_token_wait_time(
+        token.department_id,
+        db
+    )
 
     new_event = QueueEvent(
         token_id=new_token.id,
@@ -131,7 +175,6 @@ def get_token(
             detail="Token not found"
         )
 
-    # Customers can access only their own tokens
     if current_user.role == "customer":
         if token.customer_id != current_user.id:
             raise HTTPException(
@@ -139,7 +182,6 @@ def get_token(
                 detail="You cannot access another customer's token"
             )
 
-    # Staff and Admin can access all tokens
     elif current_user.role not in ["staff", "admin"]:
         raise HTTPException(
             status_code=403,

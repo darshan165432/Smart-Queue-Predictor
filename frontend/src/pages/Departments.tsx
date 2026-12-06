@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { authHeaders } from '../auth/auth'
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -46,6 +47,7 @@ function Departments() {
       const response = await fetch(`${API_URL}/api/departments/`, {
         method: 'POST',
         headers: {
+          ...authHeaders(),
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ name, description })
@@ -69,40 +71,40 @@ function Departments() {
   }
 
   useEffect(() => {
-  let cancelled = false
+    let cancelled = false
 
-  async function fetchInitialDepartments() {
-    try {
-      const response = await fetch(`${API_URL}/api/departments/`)
+    async function fetchInitialDepartments() {
+      try {
+        const response = await fetch(`${API_URL}/api/departments/`)
 
-      if (!response.ok) {
-        throw new Error('Unable to load departments')
-      }
+        if (!response.ok) {
+          throw new Error('Unable to load departments')
+        }
 
-      const data = await response.json()
+        const data = await response.json()
 
-      if (!cancelled) {
-        setDepartments(data)
-      }
-    } catch (error) {
-      if (!cancelled) {
-        setMessage(
-          error instanceof Error ? error.message : 'Something went wrong'
-        )
-      }
-    } finally {
-      if (!cancelled) {
-        setLoading(false)
+        if (!cancelled) {
+          setDepartments(data)
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMessage(
+            error instanceof Error ? error.message : 'Something went wrong'
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     }
-  }
 
-  void fetchInitialDepartments()
+    void fetchInitialDepartments()
 
-  return () => {
-    cancelled = true
-  }
-}, [])
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <div className="department-page">
@@ -146,7 +148,11 @@ function Departments() {
                 <p>{department.description || 'No description provided'}</p>
               </div>
 
-              <span className={department.is_active ? 'status-active' : 'status-inactive'}>
+              <span
+                className={
+                  department.is_active ? 'status-active' : 'status-inactive'
+                }
+              >
                 {department.is_active ? 'Active' : 'Inactive'}
               </span>
             </div>
@@ -158,4 +164,3 @@ function Departments() {
 }
 
 export default Departments
-

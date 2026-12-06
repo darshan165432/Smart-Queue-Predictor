@@ -1,14 +1,27 @@
 
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState
+} from 'react'
+
 import {
   BrowserRouter,
   Routes,
   Route,
   Link,
-  useLocation
+  useLocation,
+  Navigate
 } from 'react-router-dom'
 
 import './App.css'
+
+import Login from './pages/Login'
+import { AuthProvider } from './auth/AuthContext'
+import { useAuth } from './auth/useAuth'
+import ProtectedRoute from './auth/ProtectedRoute'
 
 // Load pages only when the user visits them
 const Departments = lazy(() => import('./pages/Departments'))
@@ -18,6 +31,7 @@ const QueueManagement = lazy(() => import('./pages/QueueManagement'))
 const Reports = lazy(() => import('./pages/Reports'))
 
 const API_URL = 'http://127.0.0.1:8000'
+const WS_URL = 'ws://127.0.0.1:8000/api/ws/queue'
 
 interface Department {
   id: number
@@ -37,7 +51,13 @@ interface QueueSummary {
   total: number
 }
 
+interface QueueWebSocketMessage {
+  event?: string
+}
+
 function Dashboard() {
+  const { user, logoutUser } = useAuth()
+
   const [departments, setDepartments] = useState<Department[]>([])
   const [counters, setCounters] = useState<Counter[]>([])
   const [waiting, setWaiting] = useState(0)
@@ -45,6 +65,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [connectionStatus, setConnectionStatus] = useState('Connecting')
 
   const loadDashboard = useCallback(async () => {
     await Promise.resolve()
@@ -69,13 +90,11 @@ function Dashboard() {
       const counterData: Counter[] =
         await counterResponse.json()
 
-      // Update department and counter data immediately
       setDepartments(departmentData)
       setCounters(counterData)
 
-      // Fetch queue summaries independently
       const summaries = await Promise.all(
-        departmentData.map(async (department) => {
+        departmentData.map(async department => {
           try {
             const response = await fetch(
               `${API_URL}/api/queue/summary/${department.id}`
@@ -92,7 +111,6 @@ function Dashboard() {
         })
       )
 
-      // Use only successfully loaded summaries
       const validSummaries = summaries.filter(
         (item): item is QueueSummary => item !== null
       )
@@ -123,6 +141,74 @@ function Dashboard() {
     return () => window.clearTimeout(timer)
   }, [loadDashboard])
 
+  // Dashboard live WebSocket connection
+  useEffect(() => {
+    let active = true
+    let reconnectTimer: number | undefined
+    let websocket: WebSocket | null = null
+
+    const connect = () => {
+      if (!active) return
+
+      const connection = new WebSocket(WS_URL)
+      websocket = connection
+
+      connection.onopen = () => {
+        if (active) {
+          setConnectionStatus('Connected')
+        }
+      }
+
+      connection.onmessage = event => {
+        if (!active) return
+
+        try {
+          const data = JSON.parse(
+            event.data
+          ) as QueueWebSocketMessage
+
+          if (
+            data.event === 'token_called' ||
+            data.event === 'token_completed'
+          ) {
+            void loadDashboard()
+          }
+        } catch {
+          console.error('Invalid WebSocket message received')
+        }
+      }
+
+      connection.onerror = () => {
+        if (active) {
+          setConnectionStatus('Reconnecting')
+        }
+      }
+
+      connection.onclose = () => {
+        if (!active) return
+
+        setConnectionStatus('Reconnecting')
+
+        reconnectTimer = window.setTimeout(() => {
+          reconnectTimer = undefined
+          connect()
+        }, 3000)
+      }
+    }
+
+    connect()
+
+    return () => {
+      active = false
+
+      if (reconnectTimer !== undefined) {
+        window.clearTimeout(reconnectTimer)
+      }
+
+      websocket?.close()
+    }
+  }, [loadDashboard])
+
   return (
     <>
       <header className="topbar">
@@ -134,6 +220,10 @@ function Dashboard() {
             Last updated: {lastUpdated
               ? lastUpdated.toLocaleTimeString()
               : 'Not yet updated'}
+          </p>
+
+          <p className="last-updated">
+            Live updates: {connectionStatus}
           </p>
         </div>
 
@@ -147,7 +237,19 @@ function Dashboard() {
             {loading ? 'Refreshing...' : 'Refresh'}
           </button>
 
-          <span className="admin">Admin</span>
+          <span className="admin">
+            {user?.full_name} ({user?.role})
+          </span>
+
+          <button
+            type="button"
+            className="refresh-button"
+            onClick={() => {
+              logoutUser()
+            }}
+          >
+            Logout
+          </button>
         </div>
       </header>
 
@@ -194,36 +296,65 @@ function Dashboard() {
 
 function AppLayout() {
   const location = useLocation()
+  const { user, logoutUser } = useAuth()
 
   return (
     <div className="dashboard">
       <aside className="sidebar">
         <h2>SmartQueue</h2>
 
+        <p>{user?.full_name}</p>
+        <p>{user?.role}</p>
+
         <nav>
-          <Link className={location.pathname === '/' ? 'active' : ''} to="/">
+          <Link
+            className={location.pathname === '/' ? 'active' : ''}
+            to="/"
+          >
             Dashboard
           </Link>
 
-          <Link className={location.pathname === '/departments' ? 'active' : ''} to="/departments">
+          <Link
+            className={location.pathname === '/departments' ? 'active' : ''}
+            to="/departments"
+          >
             Departments
           </Link>
 
-          <Link className={location.pathname === '/counters' ? 'active' : ''} to="/counters">
+          <Link
+            className={location.pathname === '/counters' ? 'active' : ''}
+            to="/counters"
+          >
             Counters
           </Link>
 
-          <Link className={location.pathname === '/tokens' ? 'active' : ''} to="/tokens">
+          <Link
+            className={location.pathname === '/tokens' ? 'active' : ''}
+            to="/tokens"
+          >
             Tokens
           </Link>
 
-          <Link className={location.pathname === '/queue' ? 'active' : ''} to="/queue">
+          <Link
+            className={location.pathname === '/queue' ? 'active' : ''}
+            to="/queue"
+          >
             Queue Management
           </Link>
 
-          <Link className={location.pathname === '/reports' ? 'active' : ''} to="/reports">
+          <Link
+            className={location.pathname === '/reports' ? 'active' : ''}
+            to="/reports"
+          >
             Reports
           </Link>
+
+          <button
+            type="button"
+            onClick={logoutUser}
+          >
+            Logout
+          </button>
         </nav>
       </aside>
 
@@ -236,6 +367,7 @@ function AppLayout() {
             <Route path="/tokens" element={<Tokens />} />
             <Route path="/queue" element={<QueueManagement />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
       </main>
@@ -243,10 +375,37 @@ function AppLayout() {
   )
 }
 
+function AppRoutes() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return <div>Checking your login...</div>
+  }
+
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          user
+            ? <Navigate to="/" replace />
+            : <Login />
+        }
+      />
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="/*" element={<AppLayout />} />
+      </Route>
+    </Routes>
+  )
+}
+
 function App() {
   return (
     <BrowserRouter>
-      <AppLayout />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   )
 }

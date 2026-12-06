@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { authHeaders } from '../auth/auth'
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -62,6 +63,7 @@ function Counters() {
       const response = await fetch(`${API_URL}/api/counters/`, {
         method: 'POST',
         headers: {
+          ...authHeaders(),
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -90,7 +92,7 @@ function Counters() {
     }
   }
 
-    useEffect(() => {
+  useEffect(() => {
     let cancelled = false
 
     async function fetchInitialData() {
@@ -196,7 +198,11 @@ function Counters() {
                 <p>Department: {getDepartmentName(counter.department_id)}</p>
               </div>
 
-              <span className={counter.is_active ? 'status-active' : 'status-inactive'}>
+              <span
+                className={
+                  counter.is_active ? 'status-active' : 'status-inactive'
+                }
+              >
                 {counter.is_active ? 'Active' : 'Inactive'}
               </span>
             </div>

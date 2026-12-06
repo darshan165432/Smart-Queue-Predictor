@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
+import { authHeaders } from '../auth/auth'
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -56,7 +57,9 @@ function QueueManagement() {
         await Promise.all([
           fetch(`${API_URL}/api/departments/`),
           fetch(`${API_URL}/api/counters/`),
-          fetch(`${API_URL}/api/tokens/`)
+          fetch(`${API_URL}/api/tokens/`, {
+            headers: authHeaders()
+          })
         ])
 
       if (!departmentResponse.ok || !counterResponse.ok || !tokenResponse.ok) {
@@ -101,7 +104,9 @@ function QueueManagement() {
           await Promise.all([
             fetch(`${API_URL}/api/departments/`),
             fetch(`${API_URL}/api/counters/`),
-            fetch(`${API_URL}/api/tokens/`)
+            fetch(`${API_URL}/api/tokens/`, {
+              headers: authHeaders()
+            })
           ])
 
         if (!departmentResponse.ok || !counterResponse.ok || !tokenResponse.ok) {
@@ -208,7 +213,10 @@ function QueueManagement() {
     try {
       const response = await fetch(
         `${API_URL}/api/queue/call-next/${counterId}`,
-        { method: 'POST' }
+        {
+          method: 'POST',
+          headers: authHeaders()
+        }
       )
 
       const data = await response.json()
@@ -234,7 +242,10 @@ function QueueManagement() {
     try {
       const response = await fetch(
         `${API_URL}/api/queue/complete/${tokenId}`,
-        { method: 'POST' }
+        {
+          method: 'POST',
+          headers: authHeaders()
+        }
       )
 
       const data = await response.json()
