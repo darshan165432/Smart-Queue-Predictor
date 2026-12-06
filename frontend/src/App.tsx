@@ -18,7 +18,11 @@ import {
 
 import './App.css'
 
+import Register from './pages/Register'
 import Login from './pages/Login'
+import CustomerLogin from './pages/CustomerLogin'
+import CustomerPortal from './pages/CustomerPortal'
+
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
 import ProtectedRoute from './auth/ProtectedRoute'
@@ -244,9 +248,7 @@ function Dashboard() {
           <button
             type="button"
             className="refresh-button"
-            onClick={() => {
-              logoutUser()
-            }}
+            onClick={logoutUser}
           >
             Logout
           </button>
@@ -382,6 +384,19 @@ function AppRoutes() {
     return <div>Checking your login...</div>
   }
 
+  // Customer accounts can only access the customer portal
+  if (user?.role === 'customer') {
+    return (
+      <Routes>
+        <Route path="/customer" element={<CustomerPortal />} />
+        <Route
+          path="*"
+          element={<Navigate to="/customer" replace />}
+        />
+      </Routes>
+    )
+  }
+
   return (
     <Routes>
       <Route
@@ -390,6 +405,24 @@ function AppRoutes() {
           user
             ? <Navigate to="/" replace />
             : <Login />
+        }
+      />
+
+      <Route
+        path="/customer-login"
+        element={
+          user
+            ? <Navigate to="/" replace />
+            : <CustomerLogin />
+        }
+      />
+
+      <Route
+        path="/register"
+        element={
+          user
+            ? <Navigate to="/" replace />
+            : <Register />
         }
       />
 

@@ -46,17 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const currentUser: User = await response.json()
 
-        if (!cancelled) {
-          if (
-            currentUser.role === 'admin' ||
-            currentUser.role === 'staff'
-          ) {
-            setUser(currentUser)
-          } else {
-            clearAuth()
-            setUser(null)
-          }
-        }
+        setUser(currentUser)
       } catch {
         if (!cancelled) {
           setUser(null)
