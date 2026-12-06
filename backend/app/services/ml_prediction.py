@@ -1,9 +1,16 @@
 
+from pathlib import Path
+
 import joblib
 import pandas as pd
 
-MODEL_PATH = "ml/queue_wait_random_forest.pkl"
+# Get the backend directory independently of the current working directory
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
+# Path to the trained Random Forest model
+MODEL_PATH = BACKEND_DIR / "ml" / "queue_wait_random_forest.pkl"
+
+# Load the trained ML model
 model = joblib.load(MODEL_PATH)
 
 
