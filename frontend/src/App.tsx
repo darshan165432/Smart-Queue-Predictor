@@ -1,5 +1,5 @@
 
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import {
   BrowserRouter,
   Routes,
@@ -44,64 +44,84 @@ function Dashboard() {
   const [completed, setCompleted] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
-  useEffect(() => {
-    async function loadDashboard() {
-      try {
-        setLoading(true)
-        setError('')
+  const loadDashboard = useCallback(async () => {
+    await Promise.resolve()
 
-        const [departmentResponse, counterResponse] =
-          await Promise.all([
-            fetch(`${API_URL}/api/departments/`),
-            fetch(`${API_URL}/api/counters/`)
-          ])
+    try {
+      setLoading(true)
+      setError('')
 
-        if (!departmentResponse.ok || !counterResponse.ok) {
-          throw new Error('Could not fetch department or counter data')
-        }
+      const [departmentResponse, counterResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/api/departments/`),
+          fetch(`${API_URL}/api/counters/`)
+        ])
 
-        const departmentData: Department[] =
-          await departmentResponse.json()
+      if (!departmentResponse.ok || !counterResponse.ok) {
+        throw new Error('Could not fetch department or counter data')
+      }
 
-        const counterData: Counter[] =
-          await counterResponse.json()
+      const departmentData: Department[] =
+        await departmentResponse.json()
 
-        setDepartments(departmentData)
-        setCounters(counterData)
+      const counterData: Counter[] =
+        await counterResponse.json()
 
-        const summaries = await Promise.all(
-          departmentData.map(async (department) => {
+      // Update department and counter data immediately
+      setDepartments(departmentData)
+      setCounters(counterData)
+
+      // Fetch queue summaries independently
+      const summaries = await Promise.all(
+        departmentData.map(async (department) => {
+          try {
             const response = await fetch(
               `${API_URL}/api/queue/summary/${department.id}`
             )
 
             if (!response.ok) {
-              throw new Error('Could not fetch queue summary')
+              return null
             }
 
             return await response.json() as QueueSummary
-          })
-        )
+          } catch {
+            return null
+          }
+        })
+      )
 
-        setWaiting(
-          summaries.reduce((sum, item) => sum + item.waiting, 0)
-        )
+      // Use only successfully loaded summaries
+      const validSummaries = summaries.filter(
+        (item): item is QueueSummary => item !== null
+      )
 
-        setCompleted(
-          summaries.reduce((sum, item) => sum + item.completed, 0)
-        )
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Something went wrong'
-        )
-      } finally {
-        setLoading(false)
-      }
+      setWaiting(
+        validSummaries.reduce((sum, item) => sum + item.waiting, 0)
+      )
+
+      setCompleted(
+        validSummaries.reduce((sum, item) => sum + item.completed, 0)
+      )
+
+      setLastUpdated(new Date())
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Something went wrong'
+      )
+    } finally {
+      setLoading(false)
     }
-
-    loadDashboard()
   }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadDashboard()
+    }, 0)
+
+    return () => window.clearTimeout(timer)
+  }, [loadDashboard])
 
   return (
     <>
@@ -109,14 +129,33 @@ function Dashboard() {
         <div>
           <h1>Dashboard</h1>
           <p>Welcome to Smart Queue Predictor</p>
+
+          <p className="last-updated">
+            Last updated: {lastUpdated
+              ? lastUpdated.toLocaleTimeString()
+              : 'Not yet updated'}
+          </p>
         </div>
-        <span className="admin">Admin</span>
+
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="refresh-button"
+            onClick={() => void loadDashboard()}
+            disabled={loading}
+          >
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+
+          <span className="admin">Admin</span>
+        </div>
       </header>
 
       {loading && <p>Loading dashboard data...</p>}
+
       {error && <p style={{ color: 'red' }}>{error}</p>}
 
-      {!loading && !error && (
+      {!loading && (
         <>
           <section className="stats">
             <div className="stat-card">
