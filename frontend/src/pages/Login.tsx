@@ -3,8 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { saveAuth, type LoginResponse } from '../auth/auth'
 import { useAuth } from '../auth/useAuth'
-
-const API_URL = 'https://smart-queue-predictor.onrender.com'
+import { API_URL } from '../config'
+import './PasswordPages.css'
 
 function Login() {
   const navigate = useNavigate()
@@ -12,6 +12,7 @@ function Login() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -64,40 +65,79 @@ function Login() {
   }
 
   return (
-    <div className="login-page">
-      <div className="login-card">
-        <h1>SmartQueue</h1>
-        <h2>Admin Login</h2>
-        <p>Sign in to manage your queue system.</p>
+    <div className="password-page">
+      <div className="password-brand">
+        <div className="password-brand-icon">S</div>
+        <span>SmartQueue</span>
+      </div>
+
+      <main className="password-card">
+        <div className="password-icon">🛡️</div>
+
+        <span className="password-eyebrow">MANAGEMENT PORTAL</span>
+        <h1>Admin Login</h1>
+
+        <p className="password-description">
+          Sign in securely to manage departments, counters and queue operations.
+        </p>
 
         <form onSubmit={handleSubmit}>
           <label htmlFor="email">Email Address</label>
+
           <input
             id="email"
             type="email"
             placeholder="Enter your email"
             value={email}
             onChange={event => setEmail(event.target.value)}
+            autoComplete="username"
             required
           />
 
           <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            placeholder="Enter your password"
-            value={password}
-            onChange={event => setPassword(event.target.value)}
-            required
-          />
 
-          {error && <p className="login-error">{error}</p>}
+          <div className="password-input-wrapper">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Enter your password"
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+              autoComplete="current-password"
+              required
+            />
+
+            <button
+              className="password-visibility"
+              type="button"
+              onClick={() => setShowPassword(previous => !previous)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
+
+          {error && (
+            <div className="password-error">
+              {error}
+            </div>
+          )}
 
           <button type="submit" disabled={loading}>
-            {loading ? 'Signing in...' : 'Login'}
+            {loading ? 'Signing in...' : 'Admin / Staff Login →'}
           </button>
         </form>
-      </div>
+
+        <div className="password-back-link">
+          <p>
+            Customer? <a href="/customer-login">Customer Login</a>
+          </p>
+        </div>
+      </main>
+
+      <footer className="password-footer">
+        © {new Date().getFullYear()} SmartQueue. All rights reserved.
+      </footer>
     </div>
   )
 }

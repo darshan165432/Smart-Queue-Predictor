@@ -13,8 +13,7 @@ import {
 } from './auth'
 
 import { AuthContext } from './AuthContextDefinition'
-
-const API_URL = 'https://smart-queue-predictor.onrender.com'
+import { API_URL } from '../config'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)

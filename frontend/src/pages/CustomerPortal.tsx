@@ -3,8 +3,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authHeaders } from '../auth/auth'
 import { useAuth } from '../auth/useAuth'
-
-const API_URL = 'https://smart-queue-predictor.onrender.com'
+import { API_URL } from '../config'
+import './CustomerPortal.css'
 
 interface Department {
   id: number
@@ -129,95 +129,175 @@ function CustomerPortal() {
   }
 
   return (
-    <div className="login-page">
-      <div className="login-card" style={{ width: 'min(650px, 95%)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
+    <div className="customer-portal-page">
+      <header className="customer-header">
+        <div className="customer-brand">
+          <div className="customer-brand-icon">S</div>
           <div>
             <h1>SmartQueue</h1>
-            <h2>Customer Portal</h2>
-            <p>Welcome, {user?.full_name}!</p>
+            <span>Customer Portal</span>
           </div>
-
-          <button type="button" onClick={handleLogout}>
-            Logout
-          </button>
         </div>
 
-        <hr />
+        <button className="customer-logout" type="button" onClick={handleLogout}>
+          Logout
+        </button>
+      </header>
 
-        <h2>Generate Queue Token</h2>
-        <p>Select a department to join its queue.</p>
+      <main className="customer-main">
+        <section className="customer-welcome">
+          <div>
+            <span className="customer-eyebrow">CUSTOMER DASHBOARD</span>
+            <h2>Hello, {user?.full_name || 'Customer'}!</h2>
+            <p>Welcome! Choose a department and get your queue token.</p>
+          </div>
+          <div className="welcome-decoration">✦</div>
+        </section>
 
-        {error && <p className="login-error">{error}</p>}
+        {error && <div className="customer-error">{error}</div>}
 
         {success && (
-          <div className="welcome-card">
-            <h2>Token Generated Successfully!</h2>
-            <h1>Token #{success.token_number}</h1>
-            <p>Department: {getDepartmentName(success.department_id)}</p>
-            <p>
-              Estimated waiting time: {success.estimated_wait_minutes ?? 'Not available'} minutes
-            </p>
-            <p>Status: {success.status}</p>
-          </div>
-        )}
-
-        <form onSubmit={handleGenerateToken}>
-          <label htmlFor="department">Select Department</label>
-          <select
-            id="department"
-            value={departmentId}
-            onChange={event => setDepartmentId(event.target.value)}
-            required
-          >
-            <option value="">Choose a department</option>
-            {departments.map(department => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="phone">Phone Number</label>
-          <input
-            id="phone"
-            type="tel"
-            placeholder="Enter your phone number"
-            value={phone}
-            onChange={event => setPhone(event.target.value)}
-            minLength={10}
-            maxLength={15}
-            pattern="[0-9+]{10,15}"
-            title="Enter 10 to 15 digits, optionally starting with +"
-          />
-
-          <button type="submit" disabled={creating || loading || departments.length === 0}>
-            {creating ? 'Generating Token...' : 'Generate My Token'}
-          </button>
-        </form>
-
-        <hr />
-
-        <h2>My Previous Tokens</h2>
-
-        {loading ? (
-          <p>Loading your tokens...</p>
-        ) : tokens.length === 0 ? (
-          <p>You have not generated any tokens yet.</p>
-        ) : (
-          tokens.map(token => (
-            <div className="token-card" key={token.id}>
-              <h3>Token #{token.token_number}</h3>
-              <p>Department: {getDepartmentName(token.department_id)}</p>
-              <p>Status: {token.status}</p>
-              <p>
-                Estimated wait: {token.estimated_wait_minutes ?? 'Not available'} minutes
-              </p>
-              <p>Date: {token.service_date}</p>
+          <section className="generated-token">
+            <div className="token-success-icon">✓</div>
+            <div>
+              <span className="customer-eyebrow">YOUR TOKEN IS READY</span>
+              <h2>Token #{success.token_number}</h2>
+              <p>{getDepartmentName(success.department_id)}</p>
+              <div className="generated-token-details">
+                <span>
+                  Estimated wait: <strong>{success.estimated_wait_minutes ?? 'Not available'} minutes</strong>
+                </span>
+                <span>
+                  Status: <strong>{success.status}</strong>
+                </span>
+              </div>
             </div>
-          ))
+          </section>
         )}
-      </div>
+
+        <section className="customer-form-card">
+          <div className="section-heading">
+            <div className="section-number">01</div>
+            <div>
+              <h2>Choose Your Department</h2>
+              <p>Select the service you want to visit.</p>
+            </div>
+          </div>
+
+          {loading ? (
+            <p className="customer-message">Loading departments...</p>
+          ) : departments.length === 0 ? (
+            <p className="customer-message">No departments are currently available.</p>
+          ) : (
+            <div className="department-grid">
+              {departments.map(department => (
+                <button
+                  className={`department-option ${departmentId === String(department.id) ? 'selected' : ''}`}
+                  type="button"
+                  key={department.id}
+                  onClick={() => setDepartmentId(String(department.id))}
+                  aria-pressed={departmentId === String(department.id)}
+                >
+                  <span className="department-icon">▦</span>
+                  <span className="department-name">{department.name}</span>
+                  <span className="department-description">
+                    {department.description || 'Select this department for service'}
+                  </span>
+                  <span className="department-check">
+                    {departmentId === String(department.id) ? '✓' : '+'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="customer-form-divider" />
+
+          <form onSubmit={handleGenerateToken}>
+            <div className="section-heading">
+              <div className="section-number">02</div>
+              <div>
+                <h2>Your Contact Details</h2>
+                <p>Enter your phone number for contact purposes.</p>
+              </div>
+            </div>
+
+            <label className="customer-field-label" htmlFor="customerPhone">
+              Phone Number <span>(Optional)</span>
+            </label>
+
+            <div className="phone-input-wrapper">
+              <span className="phone-country-code">+91</span>
+              <input
+                id="customerPhone"
+                type="tel"
+                placeholder="Enter your 10-digit mobile number"
+                value={phone}
+                onChange={event => setPhone(event.target.value)}
+                minLength={10}
+                maxLength={15}
+                pattern="[0-9+]{10,15}"
+                title="Enter 10 to 15 digits, optionally starting with +"
+              />
+            </div>
+
+            <button
+              className="generate-token-button"
+              type="submit"
+              disabled={creating || loading || departments.length === 0}
+            >
+              {creating ? 'Generating Your Token...' : 'Generate My Token →'}
+            </button>
+
+            <p className="form-footer-note">
+              Please check your selected department before generating your token.
+            </p>
+          </form>
+        </section>
+
+        <section className="customer-history">
+          <div className="history-heading">
+            <div>
+              <span className="customer-eyebrow">YOUR ACTIVITY</span>
+              <h2>My Previous Tokens</h2>
+            </div>
+            <span className="history-count">{tokens.length} Tokens</span>
+          </div>
+
+          {loading ? (
+            <p className="customer-message">Loading your tokens...</p>
+          ) : tokens.length === 0 ? (
+            <div className="empty-history">
+              <span>▤</span>
+              <h3>No tokens yet</h3>
+              <p>Your generated queue tokens will appear here.</p>
+            </div>
+          ) : (
+            <div className="history-list">
+              {tokens.map(token => (
+                <div className="history-token-card" key={token.id}>
+                  <div className="history-token-number">
+                    <span>Token</span>
+                    <strong>#{token.token_number}</strong>
+                  </div>
+                  <div className="history-token-info">
+                    <strong>{getDepartmentName(token.department_id)}</strong>
+                    <span>{token.service_date}</span>
+                  </div>
+                  <div className="history-token-status">
+                    <span className={`status-dot ${token.status.toLowerCase()}`} />
+                    {token.status}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+
+      <footer className="customer-footer">
+        © {new Date().getFullYear()} SmartQueue. All rights reserved.
+      </footer>
     </div>
   )
 }

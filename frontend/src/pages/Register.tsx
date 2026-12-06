@@ -1,8 +1,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-
-const API_URL = 'https://smart-queue-predictor.onrender.com'
+import { API_URL } from '../config'
 
 function Register() {
   const [fullName, setFullName] = useState('')
@@ -101,7 +100,7 @@ function Register() {
         </form>
 
         <p>
-            Already have an account? <Link to="/customer-login">Customer Login</Link>
+          Already have an account? <Link to="/customer-login">Customer Login</Link>
         </p>
       </div>
     </div>

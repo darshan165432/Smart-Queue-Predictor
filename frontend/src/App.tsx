@@ -23,19 +23,19 @@ import Register from './pages/Register'
 import Login from './pages/Login'
 import CustomerLogin from './pages/CustomerLogin'
 import CustomerPortal from './pages/CustomerPortal'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
 import ProtectedRoute from './auth/ProtectedRoute'
+import { API_URL, WS_URL } from './config'
 
 const Departments = lazy(() => import('./pages/Departments'))
 const Counters = lazy(() => import('./pages/Counters'))
 const Tokens = lazy(() => import('./pages/Tokens'))
 const QueueManagement = lazy(() => import('./pages/QueueManagement'))
 const Reports = lazy(() => import('./pages/Reports'))
-
-const API_URL = 'https://smart-queue-predictor.onrender.com'
-const WS_URL = 'wss://smart-queue-predictor.onrender.com/api/ws/queue'
 
 interface Department {
   id: number
@@ -408,6 +408,18 @@ function AppRoutes() {
       <Route
         path="/customer-login"
         element={<CustomerLogin />}
+      />
+
+      {/* Forgot password is always accessible */}
+      <Route
+        path="/forgot-password"
+        element={<ForgotPassword />}
+      />
+
+      {/* Reset password is always accessible */}
+      <Route
+        path="/reset-password"
+        element={<ResetPassword />}
       />
 
       {/* Admin and staff login */}

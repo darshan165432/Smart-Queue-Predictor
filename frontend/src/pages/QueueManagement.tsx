@@ -1,8 +1,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { authHeaders } from '../auth/auth'
-
-const API_URL = 'https://smart-queue-predictor.onrender.com'
+import { API_URL, WS_URL } from '../config'
 
 interface Department {
   id: number
@@ -156,9 +155,7 @@ function QueueManagement() {
 
   // Connect to backend WebSocket for live queue updates
   useEffect(() => {
-    const websocket = new WebSocket(
-      'wss://smart-queue-predictor.onrender.com/api/ws/queue'
-    )
+    const websocket = new WebSocket(WS_URL)
 
     websocket.onopen = () => {
       console.log('WebSocket connected successfully!')
@@ -255,6 +252,44 @@ function QueueManagement() {
       }
 
       setMessage(`Token #${data.token_number} completed successfully!`)
+      await loadData()
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Something went wrong'
+      )
+    }
+  }
+
+  // Permanently delete a completed token
+  const deleteCompletedToken = async (
+    tokenId: number,
+    tokenNumber: number
+  ) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete Token #${tokenNumber}? This action cannot be undone.`
+    )
+
+    if (!confirmed) return
+
+    setMessage('')
+    setError('')
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/tokens/${tokenId}`,
+        {
+          method: 'DELETE',
+          headers: authHeaders()
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Unable to delete token')
+      }
+
+      setMessage(`Token #${tokenNumber} deleted successfully!`)
       await loadData()
     } catch (err) {
       setError(
@@ -370,6 +405,16 @@ function QueueManagement() {
               {token.status === 'serving' && (
                 <button onClick={() => completeCustomer(token.id)}>
                   Complete Service
+                </button>
+              )}
+
+              {token.status === 'completed' && (
+                <button
+                  onClick={() =>
+                    deleteCompletedToken(token.id, token.token_number)
+                  }
+                >
+                  Delete Token
                 </button>
               )}
             </div>

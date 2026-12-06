@@ -1,8 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { authHeaders } from '../auth/auth'
-
-const API_URL = 'https://smart-queue-predictor.onrender.com'
+import { API_URL } from '../config'
 
 interface Department {
   id: number

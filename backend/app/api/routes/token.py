@@ -20,7 +20,7 @@ router = APIRouter(
 )
 
 
-# Calculate the estimated waiting time using the ML model
+# Calculate estimated waiting time
 def calculate_token_wait_time(
     department_id: int,
     db: Session
@@ -56,7 +56,7 @@ def calculate_token_wait_time(
     )
 
 
-# 1. Create a new customer token - Customer only
+# 1. Create a new customer token
 @router.post("/", response_model=TokenResponse)
 def create_token(
     token: TokenCreate,
@@ -104,7 +104,6 @@ def create_token(
     db.add(new_token)
     db.flush()
 
-    # Calculate and save the ML waiting-time prediction
     new_token.estimated_wait_minutes = calculate_token_wait_time(
         token.department_id,
         db
@@ -155,7 +154,7 @@ def get_my_tokens(
     return my_tokens
 
 
-# 4. Get token by ID - Owner, Staff or Admin
+# 4. Get token by ID
 @router.get(
     "/{token_id}",
     response_model=TokenResponse
@@ -189,3 +188,50 @@ def get_token(
         )
 
     return token
+
+
+# 5. Permanently delete a completed token - Staff and Admin only
+@router.delete("/{token_id}")
+def delete_completed_token(
+    token_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_staff_or_admin)
+):
+    token = db.query(Token).filter(
+        Token.id == token_id
+    ).first()
+
+    if not token:
+        raise HTTPException(
+            status_code=404,
+            detail="Token not found"
+        )
+
+    if token.status != "completed":
+        raise HTTPException(
+            status_code=400,
+            detail="Only completed tokens can be deleted"
+        )
+
+    token_number = token.token_number
+
+    try:
+        db.query(QueueEvent).filter(
+            QueueEvent.token_id == token_id
+        ).delete(synchronize_session=False)
+
+        db.delete(token)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to delete token"
+        )
+
+    return {
+        "message": "Completed token deleted successfully",
+        "token_id": token_id,
+        "token_number": token_number
+    }
