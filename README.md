@@ -1,4 +1,4 @@
-# Smart Queue Predictor
+# SmartQueue Predictor
 
 An intelligent, full-stack queue management system that helps organizations manage customer queues, track service tokens, monitor counters, and estimate waiting times using machine learning.
 
@@ -6,23 +6,40 @@ Built with **FastAPI, React, TypeScript, PostgreSQL, and Scikit-learn**.
 
 ---
 
+## Live Demo
+
+- **Frontend:** https://smart-queue-predictor-frontend.onrender.com
+- **Backend API:** https://smart-queue-predictor.onrender.com
+- **API Documentation:** https://smart-queue-predictor.onrender.com/docs
+
+---
+
 ## Overview
 
-Smart Queue Predictor is designed to improve the customer queuing experience by reducing uncertainty around waiting times and helping staff manage service operations efficiently.
+SmartQueue Predictor is designed to improve the customer queuing experience by reducing uncertainty around waiting times and helping staff manage service operations efficiently.
 
-Administrators can manage departments and service counters, staff can process queues, and customers can generate and track their tokens.
+The system provides separate access for administrators, staff, and customers.
 
-The system uses a machine learning model to estimate customer waiting times based on queue conditions and historical service information.
+- Administrators can manage departments, service counters, and queue operations.
+- Staff can process customer tokens and manage service workflows.
+- Customers can register, log in, generate tokens, and track their queue status.
+- The system uses a machine learning model to estimate customer waiting times based on queue conditions.
+
+The application is deployed using Render, with PostgreSQL as its database.
 
 ## Key Features
 
-- **Authentication:** JWT-based login and secure password hashing with Argon2.
+- **User Authentication:** JWT-based authentication and secure password hashing using Argon2.
 - **Role-Based Access Control:** Separate permissions for administrators, staff, and customers.
+- **Customer Registration:** New customers can create accounts.
+- **Password Reset:** Forgot-password functionality with email-based password reset.
 - **Department Management:** Create and manage service departments.
-- **Counter Management:** Manage service counters and their availability.
-- **Token Generation:** Generate customer tokens and track their status.
-- **Queue Management:** Call and complete tokens through the service workflow.
-- **Wait-Time Prediction:** Estimate waiting times using a trained Random Forest model.
+- **Counter Management:** Manage service counters.
+- **Token Generation:** Customers can generate tokens for available departments.
+- **Queue Management:** Staff can call the next token and complete customer service.
+- **Token History:** Customers can view their previous tokens.
+- **Token Deletion:** Authorized staff and administrators can permanently delete completed tokens.
+- **Wait-Time Prediction:** Estimate customer waiting times using a trained Random Forest model.
 - **Real-Time Communication:** WebSocket support for queue updates.
 - **Dashboard and Reports:** Monitor queue statistics and visualize operational data.
 - **Automated Testing:** Backend API and authorization tests using Pytest.
@@ -39,6 +56,7 @@ The system uses a machine learning model to estimate customer waiting times base
 | Real-Time Communication | WebSockets |
 | Charts | Recharts |
 | Testing | Pytest, HTTPX |
+| Deployment | Render |
 | Version Control | Git, GitHub |
 
 ## System Architecture
@@ -58,13 +76,14 @@ flowchart TD
 
 ### Application Workflow
 
-1. Users sign in through the frontend.
-2. The backend validates credentials and issues a JWT access token.
-3. Role-based permissions control access to protected operations.
-4. Customers generate tokens for available departments.
-5. The backend calculates an estimated waiting time using queue information and the trained ML model.
-6. Staff manage the queue by calling and completing tokens.
-7. Queue information is available to the frontend for monitoring.
+1. Users access the application through the frontend.
+2. Users register or sign in using their credentials.
+3. The backend validates credentials and issues a JWT access token.
+4. Role-based permissions control access to protected operations.
+5. Customers select a department and generate a service token.
+6. The backend estimates the waiting time using queue information and the trained ML model.
+7. Staff manage the queue by calling and completing tokens.
+8. Queue information is made available to the frontend for monitoring.
 
 ## Machine Learning
 
@@ -78,7 +97,7 @@ The prediction service uses queue-related inputs such as:
 - Peak-hour indicator.
 - Day of the week.
 
-The backend loads the trained model using Joblib and returns an estimated waiting time when a customer generates a token.
+The backend loads the trained model using Joblib and returns an estimated waiting time during token generation.
 
 The prediction is intended as an estimate, not a guaranteed service time. Accuracy can be improved with more representative real-world queue data.
 
@@ -118,7 +137,8 @@ Smart-Queue-Predictor/
 │       ├── assets/
 │       ├── pages/
 │       ├── App.tsx
-│       └── App.css
+│       ├── App.css
+│       └── config.ts
 │
 ├── docs/
 │   └── screenshots/
@@ -157,7 +177,9 @@ Open PowerShell in the project directory:
 
 ```powershell
 cd backend
+
 python -m venv venv
+
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
@@ -173,16 +195,28 @@ Copy-Item .env.example .env
 
 Update `backend/.env` with your PostgreSQL credentials and a strong, randomly generated secret key.
 
-Required variables:
+Example configuration:
 
 ```env
 DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/smart_queue_db
 TEST_DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/smart_queue_test_db
+
 TESTING=false
+
 SECRET_KEY=your_long_random_secret_key
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
+
+For email-based password reset, configure the SMTP settings required by the application:
+
+```env
+SMTP_EMAIL=your_email@gmail.com
+SMTP_APP_PASSWORD=your_email_app_password
+FRONTEND_URL=http://localhost:5173
+```
+
+Use an email provider's appropriate SMTP credentials. Never commit your `.env` file or expose passwords, app passwords, or secret keys.
 
 Create two separate PostgreSQL databases:
 
@@ -190,8 +224,6 @@ Create two separate PostgreSQL databases:
 - `smart_queue_test_db` — automated testing database.
 
 **Important:** Never use your development or production database for automated tests. The backend includes safeguards to prevent tests from running against an unintended database.
-
-Never commit your `.env` file or expose your secret key.
 
 ### 4. Start the Backend
 
@@ -225,7 +257,9 @@ Open a separate terminal in the project directory:
 
 ```powershell
 cd frontend
+
 npm install
+
 npm run dev
 ```
 
@@ -243,10 +277,25 @@ From the `backend` directory:
 
 ```powershell
 $env:TESTING = "true"
+
 .\venv\Scripts\python.exe -m pytest -v
 ```
 
 The test suite uses the dedicated `smart_queue_test_db` database.
+
+After testing, switch back to normal development mode:
+
+```powershell
+$env:TESTING = "false"
+```
+
+### Build the Frontend
+
+From the `frontend` directory:
+
+```powershell
+npm.cmd run build
+```
 
 ### Run Frontend Lint
 
@@ -256,24 +305,22 @@ From the `frontend` directory:
 npm.cmd run lint
 ```
 
-### Build the Frontend
-
-```powershell
-npm.cmd run build
-```
-
 ### Latest Verification
 
-The project has successfully passed the following checks in the development environment:
+The following checks have been successfully completed:
 
 | Check | Result |
 |---|---|
 | Backend automated tests | 33 passed |
-| Frontend ESLint | Passed |
 | TypeScript compilation | Passed |
 | Vite production build | Passed |
 | Admin authentication | Verified |
+| Customer authentication | Verified |
+| Password reset workflow | Verified |
 | ML token wait-time prediction | Verified |
+| GitHub deployment commit | Pushed successfully |
+| Backend deployment | Live |
+| Frontend deployment | Live |
 
 ## API Documentation
 
@@ -284,6 +331,10 @@ Start the backend and visit:
 `http://127.0.0.1:8000/docs`
 
 Use the documentation to explore available API endpoints, inspect request schemas, and test API operations.
+
+The deployed API documentation is also available at:
+
+https://smart-queue-predictor.onrender.com/docs
 
 ## Screenshots
 
@@ -313,14 +364,31 @@ The following screenshots demonstrate the application's main features and workfl
 
 ![Reports and Analytics](docs/screenshots/reports.png)
 
+## Deployment
+
+The application is deployed using Render.
+
+- **Frontend:** Render Static Site.
+- **Backend:** Render Web Service.
+- **Database:** PostgreSQL.
+
+Production frontend environment variables:
+
+```env
+VITE_API_URL=https://smart-queue-predictor.onrender.com
+VITE_WS_URL=wss://smart-queue-predictor.onrender.com/api/ws/queue
+```
+
+The frontend uses these variables to communicate with the deployed backend and WebSocket endpoint.
+
 ## Future Improvements
 
-- Improve prediction accuracy using real-world queue datasets.
-- Deploy the application to cloud infrastructure.
-- Add continuous integration and deployment pipelines.
-- Improve responsive design for mobile devices.
+- Improve prediction accuracy using larger real-world queue datasets.
+- Implement CI/CD automation for testing and deployment.
 - Add advanced analytics and reporting.
-- Expand real-time notifications and customer-facing features.
+- Improve mobile responsiveness and accessibility.
+- Expand real-time customer notifications.
+- Add more comprehensive ML model evaluation and monitoring.
 
 ## Author
 
