@@ -18,6 +18,7 @@ import {
 
 import './App.css'
 
+import Welcome from './pages/Welcome'
 import Register from './pages/Register'
 import Login from './pages/Login'
 import CustomerLogin from './pages/CustomerLogin'
@@ -27,7 +28,6 @@ import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
 import ProtectedRoute from './auth/ProtectedRoute'
 
-// Load pages only when the user visits them
 const Departments = lazy(() => import('./pages/Departments'))
 const Counters = lazy(() => import('./pages/Counters'))
 const Tokens = lazy(() => import('./pages/Tokens'))
@@ -384,50 +384,64 @@ function AppRoutes() {
     return <div>Checking your login...</div>
   }
 
-  // Customer accounts can only access the customer portal
-  if (user?.role === 'customer') {
-    return (
-      <Routes>
-        <Route path="/customer" element={<CustomerPortal />} />
-        <Route
-          path="*"
-          element={<Navigate to="/customer" replace />}
-        />
-      </Routes>
-    )
-  }
-
   return (
     <Routes>
+      {/* Common welcome page */}
+      <Route
+        path="/"
+        element={
+          user
+            ? user.role === 'customer'
+              ? <Navigate to="/customer" replace />
+              : <AppLayout />
+            : <Welcome />
+        }
+      />
+
+      {/* Registration is always accessible */}
+      <Route
+        path="/register"
+        element={<Register />}
+      />
+
+      {/* Customer login is always accessible */}
+      <Route
+        path="/customer-login"
+        element={<CustomerLogin />}
+      />
+
+      {/* Admin and staff login */}
       <Route
         path="/login"
         element={
           user
-            ? <Navigate to="/" replace />
+            ? user.role === 'customer'
+              ? <Navigate to="/customer" replace />
+              : <Navigate to="/" replace />
             : <Login />
         }
       />
 
+      {/* Customer portal */}
       <Route
-        path="/customer-login"
+        path="/customer/*"
         element={
-          user
-            ? <Navigate to="/" replace />
-            : <CustomerLogin />
+          user?.role === 'customer'
+            ? <CustomerPortal />
+            : <Navigate to="/customer-login" replace />
         }
       />
 
+      {/* Protected admin and staff pages */}
       <Route
-        path="/register"
+        path="/*"
         element={
-          user
-            ? <Navigate to="/" replace />
-            : <Register />
+          user && user.role !== 'customer'
+            ? <ProtectedRoute />
+            : <Navigate to="/" replace />
         }
-      />
-
-      <Route element={<ProtectedRoute />}>
-        <Route path="/*" element={<AppLayout />} />
+      >
+        <Route path="*" element={<AppLayout />} />
       </Route>
     </Routes>
   )
