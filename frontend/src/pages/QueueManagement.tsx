@@ -1,0 +1,293 @@
+
+import { useEffect, useState } from 'react'
+
+const API_URL = 'http://127.0.0.1:8000'
+
+interface Department {
+  id: number
+  name: string
+}
+
+interface Counter {
+  id: number
+  name: string
+  department_id: number
+  is_active: boolean
+}
+
+interface QueueToken {
+  id: number
+  token_number: number
+  customer_name: string | null
+  department_id: number
+  counter_id: number | null
+  status: string
+}
+
+interface QueueSummary {
+  waiting: number
+  serving: number
+  completed: number
+  total: number
+}
+
+function QueueManagement() {
+  const [departments, setDepartments] = useState<Department[]>([])
+  const [counters, setCounters] = useState<Counter[]>([])
+  const [tokens, setTokens] = useState<QueueToken[]>([])
+
+  const [departmentId, setDepartmentId] = useState('')
+  const [counterId, setCounterId] = useState('')
+
+  const [summary, setSummary] = useState<QueueSummary>({
+    waiting: 0,
+    serving: 0,
+    completed: 0,
+    total: 0
+  })
+
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  const loadData = async () => {
+    try {
+      const [departmentResponse, counterResponse, tokenResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/api/departments/`),
+          fetch(`${API_URL}/api/counters/`),
+          fetch(`${API_URL}/api/tokens/`)
+        ])
+
+      if (!departmentResponse.ok || !counterResponse.ok || !tokenResponse.ok) {
+        throw new Error('Unable to load queue data')
+      }
+
+      const departmentData = await departmentResponse.json()
+      const counterData = await counterResponse.json()
+      const tokenData = await tokenResponse.json()
+
+      setDepartments(departmentData)
+      setCounters(counterData)
+      setTokens(tokenData)
+
+      if (departmentData.length > 0) {
+        const selectedDepartment = departmentId || String(departmentData[0].id)
+        setDepartmentId(selectedDepartment)
+
+        const summaryResponse = await fetch(
+          `${API_URL}/api/queue/summary/${selectedDepartment}`
+        )
+
+        if (summaryResponse.ok) {
+          const summaryData = await summaryResponse.json()
+          setSummary(summaryData)
+        }
+      }
+    } catch {
+      setError('Could not load queue data. Check the backend.')
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+  // Connect to backend WebSocket for live queue updates
+useEffect(() => {
+  const websocket = new WebSocket(
+    'ws://127.0.0.1:8000/api/ws/queue'
+  )
+
+  websocket.onopen = () => {
+    console.log('WebSocket connected successfully!')
+  }
+
+  websocket.onmessage = (event) => {
+    const data = JSON.parse(event.data)
+
+    console.log('Live queue update:', data)
+
+    // Refresh queue data when a token changes
+    if (
+      data.event === 'token_called' ||
+      data.event === 'token_completed'
+    ) {
+      loadData()
+    }
+  }
+
+  websocket.onerror = () => {
+    console.error('WebSocket connection error')
+  }
+
+  websocket.onclose = () => {
+    console.log('WebSocket disconnected')
+  }
+
+  return () => {
+    websocket.close()
+  }
+}, [])
+
+  const filteredCounters = counters.filter(
+    counter =>
+      counter.department_id === Number(departmentId) &&
+      counter.is_active
+  )
+
+  const filteredTokens = tokens.filter(
+    token => token.department_id === Number(departmentId)
+  )
+
+  const callNextCustomer = async () => {
+    if (!counterId) {
+      setError('Please select a counter first.')
+      return
+    }
+
+    setMessage('')
+    setError('')
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/queue/call-next/${counterId}`,
+        { method: 'POST' }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Unable to call next customer')
+      }
+
+      setMessage(`Token #${data.token_number} called successfully!`)
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong')
+    }
+  }
+
+  const completeCustomer = async (tokenId: number) => {
+    setMessage('')
+    setError('')
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/queue/complete/${tokenId}`,
+        { method: 'POST' }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Unable to complete service')
+      }
+
+      setMessage(`Token #${data.token_number} completed successfully!`)
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong')
+    }
+  }
+
+  const changeDepartment = async (value: string) => {
+    setDepartmentId(value)
+    setCounterId('')
+    setSummary({ waiting: 0, serving: 0, completed: 0, total: 0 })
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/queue/summary/${value}`
+      )
+
+      if (response.ok) {
+        setSummary(await response.json())
+      }
+    } catch {
+      setError('Could not load department summary.')
+    }
+  }
+
+  return (
+    <div className="queue-page">
+      <h1>Queue Management</h1>
+      <p>Manage waiting customers and service counters.</p>
+
+      <div className="queue-controls">
+        <label>Select Department</label>
+        <select
+          value={departmentId}
+          onChange={event => changeDepartment(event.target.value)}
+        >
+          {departments.map(department => (
+            <option key={department.id} value={department.id}>
+              {department.name}
+            </option>
+          ))}
+        </select>
+
+        <label>Select Counter</label>
+        <select
+          value={counterId}
+          onChange={event => setCounterId(event.target.value)}
+        >
+          <option value="">Select Counter</option>
+          {filteredCounters.map(counter => (
+            <option key={counter.id} value={counter.id}>
+              {counter.name}
+            </option>
+          ))}
+        </select>
+
+        <button onClick={callNextCustomer}>
+          Call Next Customer
+        </button>
+      </div>
+
+      {message && <p className="queue-success">{message}</p>}
+      {error && <p className="queue-error">{error}</p>}
+
+      <div className="queue-stats">
+        <div className="queue-stat">
+          <h2>{summary.waiting}</h2>
+          <p>Waiting</p>
+        </div>
+
+        <div className="queue-stat">
+          <h2>{summary.serving}</h2>
+          <p>Serving</p>
+        </div>
+
+        <div className="queue-stat">
+          <h2>{summary.completed}</h2>
+          <p>Completed</p>
+        </div>
+      </div>
+
+      <div className="queue-list">
+        <h2>Current Queue</h2>
+
+        {filteredTokens.length === 0 ? (
+          <p>No tokens found for this department.</p>
+        ) : (
+          filteredTokens.map(token => (
+            <div className="queue-card" key={token.id}>
+              <div>
+                <h3>Token #{token.token_number}</h3>
+                <p>Customer: {token.customer_name || 'Walk-in'}</p>
+                <p>Status: {token.status}</p>
+              </div>
+
+              {token.status === 'serving' && (
+                <button onClick={() => completeCustomer(token.id)}>
+                  Complete Service
+                </button>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default QueueManagement
