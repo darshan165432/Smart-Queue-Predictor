@@ -25,13 +25,13 @@ def calculate_token_wait_time(
     department_id: int,
     db: Session
 ) -> int:
-    today = date.today()
+
     now = datetime.now()
 
+    # Include all waiting tokens, including previous days
     waiting_customers = db.query(Token).filter(
         Token.department_id == department_id,
-        Token.status == "waiting",
-        Token.service_date == today
+        Token.status == "waiting"
     ).count()
 
     active_counters = db.query(Counter).filter(
@@ -63,6 +63,7 @@ def create_token(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+
     if current_user.role != "customer":
         raise HTTPException(
             status_code=403,
@@ -82,10 +83,13 @@ def create_token(
 
     today = date.today()
 
+    # Generate a new daily token number
     last_token = db.query(Token).filter(
         Token.department_id == token.department_id,
         Token.service_date == today
-    ).order_by(Token.token_number.desc()).first()
+    ).order_by(
+        Token.token_number.desc()
+    ).first()
 
     next_token_number = (
         last_token.token_number + 1 if last_token else 1
@@ -129,7 +133,13 @@ def get_tokens(
     db: Session = Depends(get_db),
     current_user=Depends(require_staff_or_admin)
 ):
-    return db.query(Token).all()
+
+    # Oldest tokens appear first
+    return db.query(Token).order_by(
+        Token.service_date.asc(),
+        Token.token_number.asc(),
+        Token.created_at.asc()
+    ).all()
 
 
 # 3. Get my tokens - Customer only
@@ -141,6 +151,7 @@ def get_my_tokens(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+
     if current_user.role != "customer":
         raise HTTPException(
             status_code=403,
@@ -149,7 +160,9 @@ def get_my_tokens(
 
     my_tokens = db.query(Token).filter(
         Token.customer_id == current_user.id
-    ).order_by(Token.created_at.desc()).all()
+    ).order_by(
+        Token.created_at.desc()
+    ).all()
 
     return my_tokens
 
@@ -164,6 +177,7 @@ def get_token(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
+
     token = db.query(Token).filter(
         Token.id == token_id
     ).first()
@@ -197,6 +211,7 @@ def delete_completed_token(
     db: Session = Depends(get_db),
     current_user=Depends(require_staff_or_admin)
 ):
+
     token = db.query(Token).filter(
         Token.id == token_id
     ).first()

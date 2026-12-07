@@ -22,13 +22,37 @@ interface QueueToken {
   department_id: number
   counter_id: number | null
   status: string
+  service_date: string
+  created_at?: string
 }
 
 interface QueueSummary {
   waiting: number
   serving: number
   completed: number
-  total: number
+  total_tokens: number
+}
+
+const initialSummary: QueueSummary = {
+  waiting: 0,
+  serving: 0,
+  completed: 0,
+  total_tokens: 0
+}
+
+// Sort tokens by original service date and FIFO order.
+const compareTokenDate = (a: QueueToken, b: QueueToken) => {
+  const dateComparison = a.service_date.localeCompare(b.service_date)
+
+  if (dateComparison !== 0) {
+    return dateComparison
+  }
+
+  if (a.token_number !== b.token_number) {
+    return a.token_number - b.token_number
+  }
+
+  return (a.created_at || '').localeCompare(b.created_at || '')
 }
 
 function QueueManagement() {
@@ -39,17 +63,12 @@ function QueueManagement() {
   const [departmentId, setDepartmentId] = useState('')
   const [counterId, setCounterId] = useState('')
 
-  const [summary, setSummary] = useState<QueueSummary>({
-    waiting: 0,
-    serving: 0,
-    completed: 0,
-    total: 0
-  })
+  const [summary, setSummary] = useState<QueueSummary>(initialSummary)
 
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  // Refresh queue data after an action or WebSocket update
+  // Refresh all queue data.
   const loadData = useCallback(async () => {
     try {
       const [departmentResponse, counterResponse, tokenResponse] =
@@ -61,7 +80,11 @@ function QueueManagement() {
           })
         ])
 
-      if (!departmentResponse.ok || !counterResponse.ok || !tokenResponse.ok) {
+      if (
+        !departmentResponse.ok ||
+        !counterResponse.ok ||
+        !tokenResponse.ok
+      ) {
         throw new Error('Unable to load queue data')
       }
 
@@ -77,7 +100,9 @@ function QueueManagement() {
         const selectedDepartment =
           departmentId || String(departmentData[0].id)
 
-        setDepartmentId(selectedDepartment)
+        if (!departmentId) {
+          setDepartmentId(selectedDepartment)
+        }
 
         const summaryResponse = await fetch(
           `${API_URL}/api/queue/summary/${selectedDepartment}`
@@ -87,13 +112,17 @@ function QueueManagement() {
           const summaryData = await summaryResponse.json()
           setSummary(summaryData)
         }
+      } else {
+        setSummary(initialSummary)
       }
+
+      setError('')
     } catch {
       setError('Could not load queue data. Check the backend.')
     }
   }, [departmentId])
 
-  // Load initial data
+  // Load initial queue data.
   useEffect(() => {
     let cancelled = false
 
@@ -108,7 +137,11 @@ function QueueManagement() {
             })
           ])
 
-        if (!departmentResponse.ok || !counterResponse.ok || !tokenResponse.ok) {
+        if (
+          !departmentResponse.ok ||
+          !counterResponse.ok ||
+          !tokenResponse.ok
+        ) {
           throw new Error('Unable to load queue data')
         }
 
@@ -153,7 +186,7 @@ function QueueManagement() {
     }
   }, [])
 
-  // Connect to backend WebSocket for live queue updates
+  // Connect to backend WebSocket for live queue updates.
   useEffect(() => {
     const websocket = new WebSocket(WS_URL)
 
@@ -162,15 +195,19 @@ function QueueManagement() {
     }
 
     websocket.onmessage = (event) => {
-      const data = JSON.parse(event.data)
+      try {
+        const data = JSON.parse(event.data)
 
-      console.log('Live queue update:', data)
+        console.log('Live queue update:', data)
 
-      if (
-        data.event === 'token_called' ||
-        data.event === 'token_completed'
-      ) {
-        void loadData()
+        if (
+          data.event === 'token_called' ||
+          data.event === 'token_completed'
+        ) {
+          void loadData()
+        }
+      } catch {
+        console.error('Invalid WebSocket message')
       }
     }
 
@@ -187,17 +224,40 @@ function QueueManagement() {
     }
   }, [loadData])
 
+  // Get active counters for the selected department.
   const filteredCounters = counters.filter(
     counter =>
       counter.department_id === Number(departmentId) &&
       counter.is_active
   )
 
-  const filteredTokens = tokens.filter(
+  // Get every token belonging to the selected department.
+  // Old tokens are intentionally not filtered out.
+  const departmentTokens = tokens.filter(
     token => token.department_id === Number(departmentId)
   )
 
-  // Call the next waiting customer
+  // Display serving tokens first, waiting tokens in FIFO order,
+  // and completed tokens last.
+  const filteredTokens = [...departmentTokens].sort((a, b) => {
+    const statusOrder: Record<string, number> = {
+      serving: 0,
+      waiting: 1,
+      completed: 2
+    }
+
+    const statusComparison =
+      (statusOrder[a.status] ?? 3) -
+      (statusOrder[b.status] ?? 3)
+
+    if (statusComparison !== 0) {
+      return statusComparison
+    }
+
+    return compareTokenDate(a, b)
+  })
+
+  // Call the next waiting customer.
   const callNextCustomer = async () => {
     if (!counterId) {
       setError('Please select a counter first.')
@@ -223,6 +283,7 @@ function QueueManagement() {
       }
 
       setMessage(`Token #${data.token_number} called successfully!`)
+
       await loadData()
     } catch (err) {
       setError(
@@ -231,7 +292,7 @@ function QueueManagement() {
     }
   }
 
-  // Complete customer service
+  // Complete customer service.
   const completeCustomer = async (tokenId: number) => {
     setMessage('')
     setError('')
@@ -252,6 +313,7 @@ function QueueManagement() {
       }
 
       setMessage(`Token #${data.token_number} completed successfully!`)
+
       await loadData()
     } catch (err) {
       setError(
@@ -260,7 +322,7 @@ function QueueManagement() {
     }
   }
 
-  // Permanently delete a completed token
+  // Permanently delete a completed token.
   const deleteCompletedToken = async (
     tokenId: number,
     tokenNumber: number
@@ -290,6 +352,7 @@ function QueueManagement() {
       }
 
       setMessage(`Token #${tokenNumber} deleted successfully!`)
+
       await loadData()
     } catch (err) {
       setError(
@@ -298,18 +361,11 @@ function QueueManagement() {
     }
   }
 
-  // Change selected department
+  // Change selected department.
   const changeDepartment = async (value: string) => {
     setDepartmentId(value)
     setCounterId('')
-
-    setSummary({
-      waiting: 0,
-      serving: 0,
-      completed: 0,
-      total: 0
-    })
-
+    setSummary(initialSummary)
     setError('')
 
     try {
@@ -319,6 +375,8 @@ function QueueManagement() {
 
       if (response.ok) {
         setSummary(await response.json())
+      } else {
+        throw new Error('Unable to load department summary')
       }
     } catch {
       setError('Could not load department summary.')
@@ -328,6 +386,7 @@ function QueueManagement() {
   return (
     <div className="queue-page">
       <h1>Queue Management</h1>
+
       <p>Manage waiting customers and service counters.</p>
 
       <div className="queue-controls">
@@ -365,6 +424,7 @@ function QueueManagement() {
       </div>
 
       {message && <p className="queue-success">{message}</p>}
+
       {error && <p className="queue-error">{error}</p>}
 
       <div className="queue-stats">
@@ -400,6 +460,14 @@ function QueueManagement() {
                 </p>
 
                 <p>Status: {token.status}</p>
+
+                <p>
+                  Service Date: {token.service_date}
+                </p>
+
+                {token.status === 'serving' && (
+                  <p>Counter ID: {token.counter_id ?? 'Not assigned'}</p>
+                )}
               </div>
 
               {token.status === 'serving' && (
